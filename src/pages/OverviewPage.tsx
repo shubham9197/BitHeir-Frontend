@@ -44,7 +44,16 @@ export function OverviewPage() {
       await api.collect(10, false)
       await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Collection failed')
+      setError(
+        err instanceof Error
+          ? `${err.message} If this took more than a minute, refresh the page. The hosted server may still have finished updating.`
+          : 'Collection failed',
+      )
+      try {
+        await refresh()
+      } catch {
+        // Keep the collection error if refresh also fails.
+      }
     } finally {
       setBusy(false)
     }
@@ -70,7 +79,7 @@ export function OverviewPage() {
           disabled={busy}
           className="rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
         >
-          {busy ? 'Collecting 10-year history…' : 'Collect / update historical data'}
+          {busy ? 'Collecting history… this can take 1–2 minutes' : 'Collect / update historical data'}
         </button>
       </div>
 
