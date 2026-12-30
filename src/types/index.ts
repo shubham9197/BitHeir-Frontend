@@ -107,6 +107,8 @@ export const defaultConfig: SimulationConfig = {
   borrow_apy: 0.05,
   use_historical_apy: false,
   duration_days: 365,
+  start_date: null,
+  end_date: null,
   interest_method: 'daily_compound',
   uniswap_version: 'v3',
   pool_pair: 'ETH/USDC',

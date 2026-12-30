@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../services/api'
 import { useSimulator } from '../hooks/useSimulator'
@@ -6,6 +6,7 @@ import type { FeeModel, SimulationConfig, Strategy } from '../types'
 
 const ltvOptions = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35]
 const durations = [
+  { label: 'Last month', days: 30 },
   { label: '3 months', days: 91 },
   { label: '6 months', days: 182 },
   { label: '1 year', days: 365 },
@@ -15,6 +16,38 @@ const durations = [
 ]
 const feeOptions = [0.005, 0.01, 0.02, 0.03, 0.05]
 
+function toIsoDate(value: Date): string {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function parseIsoDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+function shiftIsoDate(value: string, days: number): string {
+  const next = parseIsoDate(value)
+  next.setDate(next.getDate() + days)
+  return toIsoDate(next)
+}
+
+function daysBetween(start: string, end: string): number {
+  const ms = parseIsoDate(end).getTime() - parseIsoDate(start).getTime()
+  return Math.max(1, Math.round(ms / 86_400_000))
+}
+
+function withDateWindow(config: SimulationConfig, start: string, end: string): SimulationConfig {
+  return {
+    ...config,
+    start_date: start,
+    end_date: end,
+    duration_days: daysBetween(start, end),
+  }
+}
+
 export function ConfigurePage() {
   const { config, setConfig, setResult } = useSimulator()
   const [draft, setDraft] = useState<SimulationConfig>(config)
@@ -22,18 +55,63 @@ export function ConfigurePage() {
   const [customFee, setCustomFee] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [minDate, setMinDate] = useState('')
+  const [maxDate, setMaxDate] = useState(toIsoDate(new Date()))
   const navigate = useNavigate()
+
+  useEffect(() => {
+    api
+      .coverage()
+      .then((coverage) => {
+        const btc = coverage.coverage.find((row) => row.dataset === 'BTC_PRICE')
+        const latest = btc?.end_date || toIsoDate(new Date())
+        const earliest = btc?.start_date || ''
+        setMaxDate(latest)
+        setMinDate(earliest)
+        setDraft((prev) => {
+          if (prev.start_date && prev.end_date) return prev
+          const end = prev.end_date || latest
+          const start = prev.start_date || shiftIsoDate(end, -(prev.duration_days || 365))
+          return withDateWindow(prev, start < earliest && earliest ? earliest : start, end)
+        })
+      })
+      .catch(() => {
+        setDraft((prev) => {
+          if (prev.start_date && prev.end_date) return prev
+          const end = prev.end_date || toIsoDate(new Date())
+          const start = prev.start_date || shiftIsoDate(end, -(prev.duration_days || 365))
+          return withDateWindow(prev, start, end)
+        })
+      })
+  }, [])
 
   function update<K extends keyof SimulationConfig>(key: K, value: SimulationConfig[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function updateDates(start: string, end: string) {
+    setDraft((prev) => withDateWindow(prev, start, end))
+  }
+
+  function applyPreset(days: number) {
+    const end = draft.end_date || maxDate
+    const start = shiftIsoDate(end, -days)
+    updateDates(minDate && start < minDate ? minDate : start, end)
   }
 
   async function run() {
     setBusy(true)
     setError('')
     try {
-      setConfig(draft)
-      const result = await api.run(draft)
+      if (!draft.start_date || !draft.end_date) {
+        throw new Error('Choose a start date and an end date.')
+      }
+      if (draft.start_date > draft.end_date) {
+        throw new Error('Start date must be on or before the end date.')
+      }
+      const next = withDateWindow(draft, draft.start_date, draft.end_date)
+      setConfig(next)
+      const result = await api.run(next)
       setResult(result)
       navigate('/backtest')
     } catch (err) {
@@ -94,14 +172,44 @@ export function ConfigurePage() {
         <Field label="Borrow APY assumption">
           <PercentInput value={draft.borrow_apy} onChange={(value) => update('borrow_apy', value)} />
         </Field>
-        <Field label="Duration">
-          <select value={draft.duration_days} onChange={(e) => update('duration_days', Number(e.target.value))}>
+        <Field label="Start date">
+          <input
+            type="date"
+            min={minDate || undefined}
+            max={draft.end_date || maxDate}
+            value={draft.start_date || ''}
+            onChange={(e) => updateDates(e.target.value, draft.end_date || maxDate)}
+          />
+        </Field>
+        <Field label="End date">
+          <input
+            type="date"
+            min={draft.start_date || minDate || undefined}
+            max={maxDate}
+            value={draft.end_date || ''}
+            onChange={(e) => updateDates(draft.start_date || e.target.value, e.target.value)}
+          />
+        </Field>
+        <Field label="Date range">
+          <div className="flex flex-wrap gap-2">
             {durations.map((item) => (
-              <option key={item.days} value={item.days}>
+              <button
+                key={item.days}
+                type="button"
+                onClick={() => applyPreset(item.days)}
+                className="rounded-lg bg-white/10 px-2 py-1 text-xs"
+              >
                 {item.label}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            {draft.start_date && draft.end_date
+              ? draft.start_date === draft.end_date
+                ? `Checking ${draft.start_date} only. The previous day is used as the opening price.`
+                : `${draft.duration_days} day${draft.duration_days === 1 ? '' : 's'} selected.`
+              : 'Choose any start and end date from the stored history.'}
+          </p>
         </Field>
         <Field label="Interest method">
           <select value={draft.interest_method} onChange={(e) => update('interest_method', e.target.value as SimulationConfig['interest_method'])}>
