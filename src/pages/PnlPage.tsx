@@ -28,7 +28,7 @@ export function PnlPage() {
         <StatCard label="Gross LP income" value={usd(pnl.gross_lp_income ?? result.fees_earned)} />
         <StatCard label="Aave interest" value={usd(pnl.total_borrowing_interest ?? result.accrued_interest)} tone="bad" />
         <StatCard label="Impermanent loss" value={usd(il.impermanent_loss_usd)} hint="Informational; not double-counted" />
-        <StatCard label="Gas and swap costs" value={usd((pnl.gas_and_swap_costs || 0) + (pnl.other_costs || 0))} />
+        <StatCard label="Gas and swap costs" value={usd(pnl.gas_and_swap_costs ?? pnl.other_costs ?? 0)} />
         <StatCard label="Platform fee" value={usd(pnl.platform_fee)} />
         <StatCard label="Net user profit / loss" value={usd(result.net_profit_loss)} tone={result.net_profit_loss >= 0 ? 'good' : 'bad'} />
       </div>

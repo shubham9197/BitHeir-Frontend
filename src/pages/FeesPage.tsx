@@ -16,7 +16,7 @@ export function FeesPage() {
       payload.gross_lp_income = result.fees_earned
       payload.aave_interest = result.accrued_interest
       const pnl = (result.pnl || {}) as Record<string, number>
-      payload.gas_and_swap_costs = (pnl.gas_and_swap_costs || 0) + (pnl.other_costs || 0)
+      payload.gas_and_swap_costs = pnl.gas_and_swap_costs ?? pnl.other_costs ?? 0
     }
     api
       .fees(payload)

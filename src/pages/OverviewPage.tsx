@@ -7,7 +7,7 @@ import { labelClass, pct, usd } from '../utils/format'
 import type { CoverageItem } from '../types'
 
 export function OverviewPage() {
-  const { config, btcPrice, ethPrice, setPrices } = useSimulator()
+  const { config, btcPrice, ethPrice, setPrices, result } = useSimulator()
   const [coverage, setCoverage] = useState<CoverageItem[]>([])
   const [warnings, setWarnings] = useState<string[]>([])
   const [disclaimer, setDisclaimer] = useState('')
@@ -60,10 +60,17 @@ export function OverviewPage() {
   }
 
   const borrow = (snapshot?.borrow || {}) as Record<string, number>
-  const liq = (snapshot?.liquidation || {}) as Record<string, number | string>
+  const liq = (result?.final_liquidation || snapshot?.liquidation || {}) as Record<string, number | string>
   const pnl = (snapshot?.pnl || {}) as Record<string, number>
   const interest = (snapshot?.interest || {}) as Record<string, number>
-  const fees = (snapshot?.fees || {}) as Record<string, number | string>
+  const fees = result
+    ? { fees_usd: result.fees_earned || 0, label: (result.lp_income_labels || ['HISTORICAL']).join(', ') }
+    : ((snapshot?.fees || {}) as Record<string, number | string>)
+  const netPnl = result ? result.net_profit_loss : Number(pnl.net_profit_loss || 0)
+  const interestValue = result ? Number(result.accrued_interest || 0) : Number(interest.accrued_interest || 0)
+  const loanValue = result ? Number(result.principal || borrow.actual_loan_amount || 0) : Number(borrow.actual_loan_amount || 0)
+  const collateralValue = result ? Number(result.start_equity || borrow.collateral_value || 0) : Number(borrow.collateral_value || 0)
+  const currentLtvValue = result ? Number(liq.current_ltv ?? borrow.current_ltv ?? 0) : Number(borrow.current_ltv || 0)
 
   return (
     <div className="space-y-6">
@@ -89,10 +96,14 @@ export function OverviewPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="BTC price" value={usd(btcPrice, 0)} hint={`${btcMeta.source || 'unloaded'} · ${btcMeta.label || 'MISSING'}`} />
         <StatCard label="ETH price" value={usd(ethPrice, 0)} hint={`${ethMeta.source || 'unloaded'} · ${ethMeta.label || 'MISSING'}`} />
-        <StatCard label="Initial collateral" value={usd(borrow.collateral_value)} hint={`${config.btc_quantity} BTC`} />
-        <StatCard label="Borrowed USDC" value={usd(borrow.actual_loan_amount)} hint={`LTV ${pct(config.ltv)}`} />
-        <StatCard label="Current LTV" value={pct(borrow.current_ltv)} />
-        <StatCard label="Aave interest (period)" value={usd(interest.accrued_interest)} hint={`APY ${pct(Number(interest.apy || config.borrow_apy))} · ${String(interest.label || 'ASSUMED')}`} />
+        <StatCard label="Initial collateral" value={usd(collateralValue)} hint={result ? `From the completed simulation · ${config.btc_quantity} BTC` : `${config.btc_quantity} BTC`} />
+        <StatCard label="Borrowed USDC" value={usd(loanValue)} hint={`LTV ${pct(config.ltv)}`} />
+        <StatCard label="Current LTV" value={pct(currentLtvValue)} hint={result ? 'From the completed simulation' : undefined} />
+        <StatCard
+          label="Aave interest (period)"
+          value={usd(interestValue)}
+          hint={result ? `From the completed simulation · ${String(result.aave_rate_label || 'HISTORICAL')}` : `APY ${pct(Number(interest.apy || config.borrow_apy))} · ${String(interest.label || 'ASSUMED')}`}
+        />
         <StatCard label="Estimated LP income" value={usd(Number(fees.fees_usd || 0))} hint={String(fees.label || 'SIMULATED')} tone="warn" />
         <StatCard
           label="Health factor"
@@ -102,9 +113,9 @@ export function OverviewPage() {
         />
         <StatCard
           label="Net profit / loss"
-          value={usd(pnl.net_profit_loss)}
-          hint="Unrealized snapshot. Borrowed USDC is not profit."
-          tone={(pnl.net_profit_loss || 0) >= 0 ? 'good' : 'bad'}
+          value={usd(netPnl)}
+          hint={result ? 'From the completed simulation. Borrowed USDC is not profit.' : 'Unrealized snapshot. Borrowed USDC is not profit.'}
+          tone={netPnl >= 0 ? 'good' : 'bad'}
         />
       </div>
 

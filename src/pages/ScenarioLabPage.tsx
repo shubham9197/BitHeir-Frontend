@@ -59,7 +59,7 @@ export function ScenarioLabPage() {
           </p>
         </div>
         <button onClick={run} disabled={busy} className="rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950">
-          {busy ? 'Running historical scenarios…' : 'Run scenario lab'}
+          {busy ? 'Running stored historical scenarios…' : 'Run scenario lab'}
         </button>
       </div>
       {error ? <div className="text-sm text-rose-300">{error}</div> : null}
