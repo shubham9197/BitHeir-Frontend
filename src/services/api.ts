@@ -39,6 +39,11 @@ export const api = {
     request<Record<string, unknown>>('/api/simulation/snapshot', { method: 'POST', body: JSON.stringify(payload) }),
   run: (config: SimulationConfig) =>
     request<BacktestResult>('/api/simulation/run', { method: 'POST', body: JSON.stringify(config) }),
+  clientReport: (btc_quantity = 1) =>
+    request<Record<string, unknown>>('/api/scenarios/client-report', {
+      method: 'POST',
+      body: JSON.stringify({ btc_quantity, window_days: 180, strategy: 'SINGLE' }),
+    }),
   lab: (payload: { btc_quantity?: number; window_days?: number; strategy?: string } = {}) =>
     request<Record<string, unknown>>('/api/scenarios/lab', {
       method: 'POST',

@@ -42,6 +42,8 @@ export function BacktestPage() {
             <StatCard label="Total return" value={pct(result.total_return)} />
             <StatCard label="Net P/L" value={usd(result.net_profit_loss)} tone={result.net_profit_loss >= 0 ? 'good' : 'bad'} />
             <StatCard label="LP income label" value={(result.lp_income_labels || ['SIMULATED']).join(', ')} tone="warn" />
+            <StatCard label="Final BTC" value={(result.final_btc_after_loan ?? result.final_btc_quantity ?? 0).toFixed(4)} hint="BTC left after the loan is cleared" />
+            <StatCard label="BTC sold in liquidation" value={(result.btc_liquidated || 0).toFixed(4)} />
           </div>
           <PriceChart
             data={result.curve}

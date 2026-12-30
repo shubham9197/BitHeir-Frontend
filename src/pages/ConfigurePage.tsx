@@ -4,7 +4,7 @@ import { api } from '../services/api'
 import { useSimulator } from '../hooks/useSimulator'
 import type { FeeModel, SimulationConfig, Strategy } from '../types'
 
-const ltvOptions = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35]
+const ltvOptions = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]
 const durations = [
   { label: 'Last month', days: 30 },
   { label: '3 months', days: 91 },
@@ -171,6 +171,14 @@ export function ConfigurePage() {
         </Field>
         <Field label="Borrow APY assumption">
           <PercentInput value={draft.borrow_apy} onChange={(value) => update('borrow_apy', value)} />
+          <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+            <input
+              type="checkbox"
+              checked={draft.use_historical_apy}
+              onChange={(e) => update('use_historical_apy', e.target.checked)}
+            />
+            Use real past Aave rates when available. The % above is only the fallback.
+          </label>
         </Field>
         <Field label="Start date">
           <input

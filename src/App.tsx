@@ -10,6 +10,7 @@ import { FeesPage } from './pages/FeesPage'
 import { ExitPage } from './pages/ExitPage'
 import { ComparePage } from './pages/ComparePage'
 import { ScenarioLabPage } from './pages/ScenarioLabPage'
+import { ClientReportPage } from './pages/ClientReportPage'
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
             <Route path="/exit" element={<ExitPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/scenario-lab" element={<ScenarioLabPage />} />
+            <Route path="/report" element={<ClientReportPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

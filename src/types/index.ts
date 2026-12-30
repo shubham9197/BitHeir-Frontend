@@ -81,6 +81,9 @@ export interface BacktestResult {
   exit?: Record<string, unknown>
   impermanent_loss?: Record<string, unknown>
   final_liquidation?: Record<string, unknown>
+  final_btc_quantity?: number
+  final_btc_after_loan?: number
+  btc_liquidated?: number
   window?: { start: string; end: string; days: number }
   lp_income_labels?: string[]
   aave_rate_label?: string
@@ -105,7 +108,7 @@ export const defaultConfig: SimulationConfig = {
   aave_market: 'aave-v3-ethereum',
   ltv: 0.15,
   borrow_apy: 0.05,
-  use_historical_apy: false,
+  use_historical_apy: true,
   duration_days: 365,
   start_date: null,
   end_date: null,
@@ -124,7 +127,7 @@ export const defaultConfig: SimulationConfig = {
   platform_fixed_fee: 0,
   strategy: 'SINGLE',
   reinvest_pct: 0.5,
-  loop_max_iterations: 3,
+  loop_max_iterations: 8,
   loop_min_health_factor: 2,
-  loop_max_ltv: 0.35,
+  loop_max_ltv: 0.5,
 }

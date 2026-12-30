@@ -9,6 +9,7 @@ import {
   Settings2,
   ShieldAlert,
   FlaskConical,
+  FileText,
 } from 'lucide-react'
 
 const links = [
@@ -21,6 +22,7 @@ const links = [
   { to: '/exit', label: 'Exit Simulator', icon: LogOut },
   { to: '/compare', label: 'Scenarios', icon: GitCompare },
   { to: '/scenario-lab', label: 'Scenario Lab', icon: FlaskConical },
+  { to: '/report', label: 'Client Report', icon: FileText },
 ]
 
 export function AppLayout() {

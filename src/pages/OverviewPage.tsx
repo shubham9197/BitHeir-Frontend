@@ -92,7 +92,7 @@ export function OverviewPage() {
         <StatCard label="Initial collateral" value={usd(borrow.collateral_value)} hint={`${config.btc_quantity} BTC`} />
         <StatCard label="Borrowed USDC" value={usd(borrow.actual_loan_amount)} hint={`LTV ${pct(config.ltv)}`} />
         <StatCard label="Current LTV" value={pct(borrow.current_ltv)} />
-        <StatCard label="Aave interest (period)" value={usd(interest.accrued_interest)} hint={`APY ${pct(config.borrow_apy)} · ASSUMED unless historical`} />
+        <StatCard label="Aave interest (period)" value={usd(interest.accrued_interest)} hint={`APY ${pct(Number(interest.apy || config.borrow_apy))} · ${String(interest.label || 'ASSUMED')}`} />
         <StatCard label="Estimated LP income" value={usd(Number(fees.fees_usd || 0))} hint={String(fees.label || 'SIMULATED')} tone="warn" />
         <StatCard
           label="Health factor"
