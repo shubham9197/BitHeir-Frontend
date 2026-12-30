@@ -1,0 +1,208 @@
+import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api } from '../services/api'
+import { useSimulator } from '../hooks/useSimulator'
+import type { FeeModel, SimulationConfig, Strategy } from '../types'
+
+const ltvOptions = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35]
+const durations = [
+  { label: '3 months', days: 91 },
+  { label: '6 months', days: 182 },
+  { label: '1 year', days: 365 },
+  { label: '2 years', days: 730 },
+  { label: '5 years', days: 1825 },
+  { label: '10 years', days: 3650 },
+]
+const feeOptions = [0.005, 0.01, 0.02, 0.03, 0.05]
+
+export function ConfigurePage() {
+  const { config, setConfig, setResult } = useSimulator()
+  const [draft, setDraft] = useState<SimulationConfig>(config)
+  const [customLtv, setCustomLtv] = useState('')
+  const [customFee, setCustomFee] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const navigate = useNavigate()
+
+  function update<K extends keyof SimulationConfig>(key: K, value: SimulationConfig[K]) {
+    setDraft((prev) => ({ ...prev, [key]: value }))
+  }
+
+  async function run() {
+    setBusy(true)
+    setError('')
+    try {
+      setConfig(draft)
+      const result = await api.run(draft)
+      setResult(result)
+      navigate('/backtest')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Simulation failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-3xl font-semibold text-white">Simulation Configuration</h2>
+        <p className="mt-2 text-sm text-slate-400">
+          LTV is validated against the selected Aave market maximum. LOOP remains a simulation-only strategy.
+        </p>
+      </div>
+      {error ? <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div> : null}
+
+      <section className="grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 md:grid-cols-3">
+        <Field label="BTC collateral quantity">
+          <input type="number" step="0.01" value={draft.btc_quantity} onChange={(e) => update('btc_quantity', Number(e.target.value))} />
+        </Field>
+        <Field label="Collateral token">
+          <select value={draft.collateral_token} onChange={(e) => update('collateral_token', e.target.value)}>
+            <option>WBTC</option>
+            <option>WETH</option>
+          </select>
+        </Field>
+        <Field label="Network / Aave market">
+          <select value={draft.aave_market} onChange={(e) => update('aave_market', e.target.value)}>
+            <option value="aave-v3-ethereum">Aave V3 Ethereum</option>
+          </select>
+        </Field>
+        <Field label="LTV">
+          <div className="flex flex-wrap gap-2">
+            {ltvOptions.map((ltv) => (
+              <button
+                key={ltv}
+                type="button"
+                onClick={() => update('ltv', ltv)}
+                className={`rounded-lg px-2 py-1 text-xs ${draft.ltv === ltv ? 'bg-amber-400 text-slate-950' : 'bg-white/10'}`}
+              >
+                {(ltv * 100).toFixed(0)}%
+              </button>
+            ))}
+          </div>
+          <input
+            className="mt-2"
+            placeholder="Custom LTV %"
+            value={customLtv}
+            onChange={(e) => {
+              setCustomLtv(e.target.value)
+              if (e.target.value) update('ltv', Number(e.target.value) / 100)
+            }}
+          />
+        </Field>
+        <Field label="Borrow APY assumption">
+          <PercentInput value={draft.borrow_apy} onChange={(value) => update('borrow_apy', value)} />
+        </Field>
+        <Field label="Duration">
+          <select value={draft.duration_days} onChange={(e) => update('duration_days', Number(e.target.value))}>
+            {durations.map((item) => (
+              <option key={item.days} value={item.days}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Interest method">
+          <select value={draft.interest_method} onChange={(e) => update('interest_method', e.target.value as SimulationConfig['interest_method'])}>
+            <option value="daily_compound">Daily compound</option>
+            <option value="simple">Simple</option>
+            <option value="aave_apr">Aave-style APR</option>
+          </select>
+        </Field>
+        <Field label="Uniswap pool">
+          <select value={draft.pool_pair} onChange={(e) => update('pool_pair', e.target.value as SimulationConfig['pool_pair'])}>
+            <option>ETH/USDC</option>
+            <option>WBTC/USDC</option>
+          </select>
+        </Field>
+        <Field label="Fee tier">
+          <select value={draft.fee_tier} onChange={(e) => update('fee_tier', Number(e.target.value))}>
+            <option value={0.0005}>0.05%</option>
+            <option value={0.003}>0.30%</option>
+            <option value={0.01}>1.00%</option>
+          </select>
+        </Field>
+        <Field label="Price range width">
+          <PercentInput value={draft.range_width_pct} onChange={(value) => update('range_width_pct', value)} />
+        </Field>
+        <Field label="Simulated LP APR">
+          <PercentInput value={draft.simulated_lp_apr} onChange={(value) => update('simulated_lp_apr', value)} />
+        </Field>
+        <Field label="Strategy">
+          <select value={draft.strategy} onChange={(e) => update('strategy', e.target.value as Strategy)}>
+            <option>HOLD</option>
+            <option>SINGLE</option>
+            <option>REINVEST</option>
+            <option>LOOP</option>
+          </select>
+        </Field>
+        <Field label="Platform fee model">
+          <select value={draft.platform_fee_model} onChange={(e) => update('platform_fee_model', e.target.value as FeeModel)}>
+            <option value="net_profit">Fee on net profit</option>
+            <option value="gross_lp_income">Fee on gross LP income</option>
+            <option value="fixed">Fixed fee</option>
+            <option value="none">No platform fee</option>
+          </select>
+        </Field>
+        <Field label="Platform fee">
+          <div className="flex flex-wrap gap-2">
+            {feeOptions.map((fee) => (
+              <button
+                key={fee}
+                type="button"
+                onClick={() => update('platform_fee_pct', fee)}
+                className={`rounded-lg px-2 py-1 text-xs ${draft.platform_fee_pct === fee ? 'bg-amber-400 text-slate-950' : 'bg-white/10'}`}
+              >
+                {(fee * 100).toFixed(1)}%
+              </button>
+            ))}
+          </div>
+          <input
+            className="mt-2"
+            placeholder="Custom fee %"
+            value={customFee}
+            onChange={(e) => {
+              setCustomFee(e.target.value)
+              if (e.target.value) update('platform_fee_pct', Number(e.target.value) / 100)
+            }}
+          />
+        </Field>
+      </section>
+
+      <button onClick={run} disabled={busy} className="rounded-xl bg-amber-400 px-5 py-3 font-semibold text-slate-950 disabled:opacity-60">
+        {busy ? 'Running simulation…' : 'Run Simulation'}
+      </button>
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block text-sm text-slate-300">
+      <span className="mb-2 block text-xs uppercase tracking-[0.14em] text-slate-400">{label}</span>
+      <div className="[&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:border-white/10 [&_input]:bg-[#0b1722] [&_input]:px-3 [&_input]:py-2 [&_select]:w-full [&_select]:rounded-xl [&_select]:border [&_select]:border-white/10 [&_select]:bg-[#0b1722] [&_select]:px-3 [&_select]:py-2">
+        {children}
+      </div>
+    </label>
+  )
+}
+
+function PercentInput({ value, onChange }: { value: number; onChange: (decimal: number) => void }) {
+  const display = Number.isFinite(value) ? String(Number((value * 100).toFixed(4))) : ''
+  return (
+    <div className="relative">
+      <input
+        type="number"
+        step="0.1"
+        min="0"
+        value={display}
+        onChange={(e) => {
+          const next = Number(e.target.value)
+          onChange(Number.isFinite(next) ? next / 100 : 0)
+        }}
+      />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">%</span>
+    </div>
+  )
+}
